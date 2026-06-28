@@ -13,8 +13,8 @@ const PROFILE_TABLE = {
   'løping': { asfalt: ['foot-walking'], grus: ['foot-hiking'], ingen: ['foot-walking', 'foot-hiking'] }
 };
 
-const SEEDS_SINGLE_PROFILE = [0, 1337, 9001, 4242, 7777, 31415];
-const SEEDS_PER_PROFILE = [0, 1337, 9001];
+const OFFSETS_SINGLE_PROFILE = [0, 53, 107, 211, 389, 727];
+const OFFSETS_PER_PROFILE = [0, 53, 107];
 
 function toRad(deg) {
   return (deg * Math.PI) / 180;
@@ -47,10 +47,15 @@ function clamp(value, min, max) {
 }
 
 function buildAttempts(profiles) {
+  // Tilfeldig grunnfrø per forespørsel, slik at gjentatte klikk gir nye forslag i stedet for de samme rutene.
+  const baseSeed = Math.floor(Math.random() * 1_000_000);
+
   if (profiles.length === 1) {
-    return SEEDS_SINGLE_PROFILE.map((seed) => ({ profile: profiles[0], seed }));
+    return OFFSETS_SINGLE_PROFILE.map((offset) => ({ profile: profiles[0], seed: baseSeed + offset }));
   }
-  return profiles.flatMap((profile) => SEEDS_PER_PROFILE.map((seed) => ({ profile, seed })));
+  return profiles.flatMap((profile, i) =>
+    OFFSETS_PER_PROFILE.map((offset) => ({ profile, seed: baseSeed + offset + i * 10_000 }))
+  );
 }
 
 function computeSurfaceMix(extras, rawCoordinates) {
@@ -120,16 +125,17 @@ async function fetchCandidate({ profile, seed, distanceMeters, avoidHills, start
   }
 
   const rawCoordinates = feature.geometry.coordinates;
-  const summary = feature.properties.summary;
+  const properties = feature.properties;
 
   return {
     profile,
     seed,
     coordinates: rawCoordinates.map(([lng, lat]) => [lat, lng]),
-    distanceKm: summary.distance / 1000,
-    ascentM: Math.round(summary.ascent || 0),
-    descentM: Math.round(summary.descent || 0),
-    surfaceMix: computeSurfaceMix(feature.properties.extras, rawCoordinates)
+    distanceKm: properties.summary.distance / 1000,
+    // ORS legger ascent/descent direkte på properties i geojson-formatet, ikke under properties.summary
+    ascentM: Math.round(properties.ascent || 0),
+    descentM: Math.round(properties.descent || 0),
+    surfaceMix: computeSurfaceMix(properties.extras, rawCoordinates)
   };
 }
 

@@ -546,9 +546,16 @@
         card.addEventListener('click', () => selectRoute(route.id));
         panel.appendChild(card);
       });
+
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn btn-secondary';
+      retryBtn.textContent = '🔄 Vis nye forslag';
+      retryBtn.addEventListener('click', () => generateRoutes());
+      panel.appendChild(retryBtn);
     }
 
-    document.getElementById('generateBtn').addEventListener('click', async () => {
+    async function generateRoutes() {
       hideError();
 
       const distanceKm = Number(document.getElementById('distanceInput').value);
@@ -590,7 +597,9 @@
         generateBtn.disabled = false;
         generateBtn.textContent = 'Generer ruter';
       }
-    });
+    }
+
+    document.getElementById('generateBtn').addEventListener('click', () => generateRoutes());
   </script>
 
 </body>
