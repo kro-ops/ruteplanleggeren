@@ -58,6 +58,38 @@ function buildAttempts(profiles) {
   );
 }
 
+// ORS sin egen ascent/descent-totalsum kan bli kraftig overdrevet av høydedata-støy på lange
+// rundturer (samme problem som "falsk høydemeter-vinning" i GPS-spor) - regner derfor selv ut
+// stigning/nedstigning fra høydeprofilen, glattet med et glidende gjennomsnitt for å fjerne støy.
+function smoothElevations(elevations, windowSize) {
+  const half = Math.floor(windowSize / 2);
+  return elevations.map((_, i) => {
+    const from = Math.max(0, i - half);
+    const to = Math.min(elevations.length - 1, i + half);
+    let sum = 0;
+    for (let j = from; j <= to; j++) sum += elevations[j];
+    return sum / (to - from + 1);
+  });
+}
+
+function computeAscentDescent(rawCoordinates) {
+  const elevations = rawCoordinates.map((c) => c[2]);
+  if (elevations.some((e) => typeof e !== 'number')) {
+    return { ascentM: 0, descentM: 0 };
+  }
+
+  const smoothed = smoothElevations(elevations, 9);
+  let ascent = 0;
+  let descent = 0;
+  for (let i = 1; i < smoothed.length; i++) {
+    const delta = smoothed[i] - smoothed[i - 1];
+    if (delta > 0) ascent += delta;
+    else descent += -delta;
+  }
+
+  return { ascentM: Math.round(ascent), descentM: Math.round(descent) };
+}
+
 function computeSurfaceMix(extras, rawCoordinates) {
   const totals = { asfalt: 0, grus: 0, annet: 0 };
   const surface = extras && extras.surface && extras.surface.values;
@@ -126,15 +158,15 @@ async function fetchCandidate({ profile, seed, distanceMeters, avoidHills, start
 
   const rawCoordinates = feature.geometry.coordinates;
   const properties = feature.properties;
+  const { ascentM, descentM } = computeAscentDescent(rawCoordinates);
 
   return {
     profile,
     seed,
     coordinates: rawCoordinates.map(([lng, lat]) => [lat, lng]),
     distanceKm: properties.summary.distance / 1000,
-    // ORS legger ascent/descent direkte på properties i geojson-formatet, ikke under properties.summary
-    ascentM: Math.round(properties.ascent || 0),
-    descentM: Math.round(properties.descent || 0),
+    ascentM,
+    descentM,
     surfaceMix: computeSurfaceMix(properties.extras, rawCoordinates)
   };
 }
