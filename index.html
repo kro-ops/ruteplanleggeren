@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rutegenerator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      padding: 20px;
+      color: #fff;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header .emoji {
+      font-size: 2.6rem;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      text-shadow: 0 2px 20px rgba(255, 200, 50, 0.4);
+    }
+
+    header p {
+      color: #a0b4cc;
+      font-size: 0.95rem;
+      margin-top: 6px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-areas: "controls" "map" "results";
+      gap: 20px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    @media (min-width: 900px) {
+      .app {
+        grid-template-columns: 420px 1fr;
+        grid-template-areas: "controls map" "results map";
+        align-items: start;
+      }
+      #mapWrap {
+        position: sticky;
+        top: 20px;
+        height: 85vh;
+      }
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    #controlsPanel { grid-area: controls; }
+    #resultsPanel { grid-area: results; display: flex; flex-direction: column; gap: 14px; }
+    #mapWrap { grid-area: map; height: 50vh; }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .field {
+      margin-bottom: 18px;
+    }
+
+    .field label {
+      display: block;
+      color: #a0b4cc;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .toggle-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .toggle-btn {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      color: #a0b4cc;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 12px 10px;
+      min-height: 44px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .toggle-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .toggle-btn.active {
+      background: linear-gradient(135deg, #f7b733, #fc4a1a);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 4px 16px rgba(252, 74, 26, 0.35);
+    }
+
+    input[type="number"],
+    input[type="text"] {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      color: #fff;
+      font-size: 1rem;
+      padding: 12px 16px;
+      min-height: 44px;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    input::placeholder { color: #4a6080; }
+
+    input:focus {
+      border-color: rgba(255, 200, 50, 0.5);
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+    }
+
+    .checkbox-row input { width: 20px; height: 20px; accent-color: #fc4a1a; }
+    .checkbox-row label { color: #fff; font-size: 0.95rem; }
+
+    .location-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      min-height: 44px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.2s, opacity 0.2s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      width: 100%;
+    }
+
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.14); }
+
+    .address-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .address-row input { flex: 1; }
+    .address-row .btn { flex: 0 0 auto; background: rgba(255, 255, 255, 0.08); color: #fff; border: 1px solid rgba(255, 255, 255, 0.15); }
+
+    .location-status {
+      font-size: 0.85rem;
+      color: #5eead4;
+      min-height: 1.2em;
+    }
+
+    .location-status.error { color: #fc6a4a; }
+
+    .btn-generate {
+      width: 100%;
+      background: linear-gradient(135deg, #f7b733, #fc4a1a);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(252, 74, 26, 0.35);
+      font-size: 1.05rem;
+      padding: 16px;
+    }
+
+    .btn-generate:hover:not(:disabled) { box-shadow: 0 6px 28px rgba(252, 74, 26, 0.5); }
+
+    .error-banner {
+      background: rgba(252, 74, 26, 0.15);
+      border: 1px solid rgba(252, 74, 26, 0.4);
+      color: #ffb199;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      margin-top: 14px;
+      display: none;
+    }
+
+    .error-banner.visible { display: block; }
+
+    .route-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-left: 5px solid var(--route-color, #888);
+      border-radius: 16px;
+      padding: 16px 18px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .route-card:hover { background: rgba(255, 255, 255, 0.09); }
+
+    .route-card.selected {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: var(--route-color, #888);
+    }
+
+    .route-card .label {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 6px;
+    }
+
+    .route-card .stats {
+      color: #a0b4cc;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    .placeholder-text {
+      color: #4a6080;
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 20px 0;
+    }
+
+    footer {
+      margin-top: 28px;
+      color: #3a5070;
+      font-size: 0.8rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <span class="emoji">🏃‍♂️🚴‍♀️</span>
+    <h1>Rutegenerator</h1>
+    <p>Treningsruter for løping og sykling, visualisert på kart</p>
+  </header>
+
+  <div class="app">
+    <div id="controlsPanel" class="card">
+      <div class="field">
+        <label>Sport</label>
+        <div class="toggle-row">
+          <button type="button" class="toggle-btn active" data-sport="løping">Løping</button>
+          <button type="button" class="toggle-btn" data-sport="sykling">Sykling</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="distanceInput">Ønsket distanse (km)</label>
+        <input type="number" id="distanceInput" inputmode="decimal" min="1" max="100" step="1" value="10" />
+      </div>
+
+      <div class="field">
+        <div class="checkbox-row">
+          <input type="checkbox" id="avoidHillsInput" />
+          <label for="avoidHillsInput">Unngå stigninger</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Foretrukket underlag</label>
+        <div class="toggle-row">
+          <button type="button" class="toggle-btn active" data-surface="ingen">Ingen</button>
+          <button type="button" class="toggle-btn" data-surface="grus">Grus</button>
+          <button type="button" class="toggle-btn" data-surface="asfalt">Asfalt</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Startpunkt</label>
+        <div class="location-row">
+          <button type="button" class="btn btn-secondary" id="geolocateBtn">📍 Bruk min posisjon</button>
+          <div class="address-row">
+            <input type="text" id="addressInput" placeholder="Eller skriv en adresse" />
+            <button type="button" class="btn" id="geocodeBtn">Søk</button>
+          </div>
+          <div class="location-status" id="locationStatus"></div>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-generate" id="generateBtn">Generer ruter</button>
+
+      <div class="error-banner" id="errorBanner"></div>
+    </div>
+
+    <div id="mapWrap" class="card" style="padding: 0;">
+      <div id="map"></div>
+    </div>
+
+    <div id="resultsPanel">
+      <div class="placeholder-text" id="resultsPlaceholder">Fyll inn kriteriene og trykk «Generer ruter» for å se 3 alternativer her.</div>
+    </div>
+  </div>
+
+  <footer>Rutemotor: OpenRouteService. Kart: Google Maps.</footer>
+
+  <script>
+    const ROUTE_COLORS = ['#fc4a1a', '#2dd4bf', '#a78bfa'];
+
+    const state = {
+      sport: 'løping',
+      surfacePreference: 'ingen',
+      avoidHills: false,
+      start: null
+    };
+
+    let map;
+    let startMarker;
+    let polylines = [];
+    let routeBounds = [];
+    let currentRoutes = [];
+
+    async function initMap() {
+      map = new google.maps.Map(document.getElementById('map'), {
+        center: { lat: 59.9139, lng: 10.7522 },
+        zoom: 12,
+        gestureHandling: 'greedy'
+      });
+    }
+
+    async function loadGoogleMaps() {
+      try {
+        const res = await fetch('/api/config');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Klarte ikke å laste kartet');
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${data.googleMapsApiKey}&callback=initMap`;
+        document.head.appendChild(script);
+      } catch (err) {
+        showError('Klarte ikke å laste Google Maps. Sjekk at GOOGLE_MAPS_API_KEY er satt.');
+      }
+    }
+
+    window.initMap = initMap;
+    loadGoogleMaps();
+
+    document.querySelectorAll('[data-sport]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-sport]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.sport = btn.dataset.sport;
+      });
+    });
+
+    document.querySelectorAll('[data-surface]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-surface]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.surfacePreference = btn.dataset.surface;
+      });
+    });
+
+    document.getElementById('avoidHillsInput').addEventListener('change', (e) => {
+      state.avoidHills = e.target.checked;
+    });
+
+    function setLocationStatus(text, isError) {
+      const el = document.getElementById('locationStatus');
+      el.textContent = text;
+      el.classList.toggle('error', Boolean(isError));
+    }
+
+    function setStart(lat, lng, label) {
+      state.start = { lat, lng };
+      setLocationStatus(`✓ Startpunkt satt${label ? ': ' + label : ''}`, false);
+      if (!map) return;
+      const position = { lat, lng };
+      if (startMarker) {
+        startMarker.setPosition(position);
+      } else {
+        startMarker = new google.maps.Marker({ position, map, title: 'Start' });
+      }
+      map.panTo(position);
+      map.setZoom(13);
+    }
+
+    document.getElementById('geolocateBtn').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        setLocationStatus('Geolokasjon er ikke tilgjengelig i denne nettleseren', true);
+        return;
+      }
+      setLocationStatus('Henter posisjon …', false);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => setStart(pos.coords.latitude, pos.coords.longitude, 'min posisjon'),
+        () => setLocationStatus('Klarte ikke å hente posisjon. Tillat posisjonsdeling, eller skriv en adresse.', true),
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    });
+
+    document.getElementById('geocodeBtn').addEventListener('click', async () => {
+      const address = document.getElementById('addressInput').value.trim();
+      if (!address) {
+        setLocationStatus('Skriv inn en adresse først', true);
+        return;
+      }
+      setLocationStatus('Søker …', false);
+      try {
+        const res = await fetch('/api/geocode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ address })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Fant ikke adressen');
+        setStart(data.lat, data.lng, data.label);
+      } catch (err) {
+        setLocationStatus(err.message, true);
+      }
+    });
+
+    function showError(message) {
+      const banner = document.getElementById('errorBanner');
+      banner.textContent = message;
+      banner.classList.add('visible');
+    }
+
+    function hideError() {
+      document.getElementById('errorBanner').classList.remove('visible');
+    }
+
+    function clearRoutesOnMap() {
+      polylines.forEach((p) => p.setMap(null));
+      polylines = [];
+      routeBounds = [];
+    }
+
+    function drawRoutes(routes) {
+      clearRoutesOnMap();
+      const combinedBounds = new google.maps.LatLngBounds();
+
+      routes.forEach((route, i) => {
+        const path = route.coordinates.map(([lat, lng]) => ({ lat, lng }));
+        const bounds = new google.maps.LatLngBounds();
+        path.forEach((p) => { bounds.extend(p); combinedBounds.extend(p); });
+
+        const polyline = new google.maps.Polyline({
+          path,
+          strokeColor: ROUTE_COLORS[i],
+          strokeWeight: 5,
+          strokeOpacity: 0.85,
+          map
+        });
+        polyline.addListener('click', () => selectRoute(route.id));
+
+        polylines.push(polyline);
+        routeBounds.push(bounds);
+      });
+
+      if (state.start) {
+        if (startMarker) {
+          startMarker.setPosition(state.start);
+        } else {
+          startMarker = new google.maps.Marker({ position: state.start, map, title: 'Start' });
+        }
+      }
+
+      map.fitBounds(combinedBounds);
+    }
+
+    function selectRoute(id) {
+      currentRoutes.forEach((route, i) => {
+        const isSelected = route.id === id;
+        polylines[i].setOptions({
+          strokeWeight: isSelected ? 7 : 5,
+          strokeOpacity: isSelected ? 1 : 0.6
+        });
+      });
+      document.querySelectorAll('.route-card').forEach((card) => {
+        card.classList.toggle('selected', card.dataset.routeId === id);
+      });
+      const index = currentRoutes.findIndex((r) => r.id === id);
+      if (index >= 0) map.fitBounds(routeBounds[index]);
+    }
+
+    function surfaceMixText(mix) {
+      const parts = [];
+      if (mix.asfalt > 0) parts.push(`${Math.round(mix.asfalt * 100)}% asfalt`);
+      if (mix.grus > 0) parts.push(`${Math.round(mix.grus * 100)}% grus`);
+      if (mix.annet > 0) parts.push(`${Math.round(mix.annet * 100)}% annet`);
+      return parts.join(' · ');
+    }
+
+    function renderResults(routes) {
+      currentRoutes = routes;
+      const panel = document.getElementById('resultsPanel');
+      panel.innerHTML = '';
+
+      routes.forEach((route, i) => {
+        const card = document.createElement('div');
+        card.className = 'route-card';
+        card.dataset.routeId = route.id;
+        card.style.setProperty('--route-color', ROUTE_COLORS[i]);
+        card.innerHTML = `
+          <div class="label">${route.label}</div>
+          <div class="stats">
+            ${route.distanceKm} km · ${route.ascentM} m stigning / ${route.descentM} m nedstigning<br />
+            ${surfaceMixText(route.surfaceMix)}
+          </div>
+        `;
+        card.addEventListener('click', () => selectRoute(route.id));
+        panel.appendChild(card);
+      });
+    }
+
+    document.getElementById('generateBtn').addEventListener('click', async () => {
+      hideError();
+
+      const distanceKm = Number(document.getElementById('distanceInput').value);
+      if (!distanceKm || distanceKm <= 0) {
+        showError('Skriv inn en gyldig distanse');
+        return;
+      }
+      if (!state.start) {
+        showError('Velg et startpunkt først (bruk posisjon eller søk på adresse)');
+        return;
+      }
+
+      const generateBtn = document.getElementById('generateBtn');
+      generateBtn.disabled = true;
+      generateBtn.textContent = 'Genererer ruter …';
+      document.getElementById('resultsPanel').innerHTML = '<div class="placeholder-text">Genererer ruter …</div>';
+
+      try {
+        const res = await fetch('/api/generate-route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sport: state.sport,
+            distanceKm,
+            avoidHills: state.avoidHills,
+            surfacePreference: state.surfacePreference,
+            start: state.start
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Klarte ikke å generere ruter');
+
+        renderResults(data.routes);
+        drawRoutes(data.routes);
+      } catch (err) {
+        showError(err.message);
+        document.getElementById('resultsPanel').innerHTML = '<div class="placeholder-text">Fyll inn kriteriene og trykk «Generer ruter» for å se 3 alternativer her.</div>';
+      } finally {
+        generateBtn.disabled = false;
+        generateBtn.textContent = 'Generer ruter';
+      }
+    });
+  </script>
+
+</body>
+</html>
